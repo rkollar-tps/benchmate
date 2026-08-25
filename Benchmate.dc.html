@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/nocturne-d3a1f249-8571-4df1-9919-fb91acb296f0/styles.css">
+<script src="_ds/nocturne-d3a1f249-8571-4df1-9919-fb91acb296f0/_ds_bundle.js"></script>
+<style>
+html, body { margin: 0; background: var(--color-bg); }
+a { color: var(--color-accent); text-decoration: none; }
+a:hover { color: var(--color-accent-400); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--color-neutral-800); border-radius: 8px; }
+select.input { appearance: none; padding-right: 22px; }
+</style>
+</helmet>
+
+<div style="min-height:100vh; display:flex; flex-direction:column; background:var(--color-bg); color:var(--color-text); font-family:var(--font-body);">
+
+  <header style="display:flex; flex-wrap:wrap; row-gap:8.4px; align-items:center; gap:11.2px; padding:8.4px 16.8px; border-bottom:1px solid var(--color-divider); position:sticky; top:0; z-index:20; background:var(--color-bg);">
+    <div style="display:flex; align-items:baseline; gap:8.4px; margin-right:8.4px;">
+      <span style="font-family:var(--font-heading); font-weight:500; font-size:18px; letter-spacing:-0.02em;">7th Grade<br></span>
+      <span style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-accent);">Lab groups</span>
+    </div>
+    <nav style="display:flex; gap:2.8px;">
+      <button class="btn" style="font-size:13px; color:{{ tabRoster }};" onClick="{{ goRoster }}">Roster</button>
+      <button class="btn" style="font-size:13px; color:{{ tabGroups }};" onClick="{{ goGroups }}">Groups</button>
+      <button class="btn" style="font-size:13px; color:{{ tabSeating }};" onClick="{{ goSeating }}">Seating</button>
+      <button class="btn" style="font-size:13px; color:{{ tabHistory }};" onClick="{{ goHistory }}">History</button>
+    </nav>
+    <div style="margin-left:auto; display:flex; align-items:center; gap:11.2px;">
+      <div style="display:flex; gap:2.8px; padding:2.8px; border-radius:8px; background:var(--color-neutral-900);">
+        <sc-for list="{{ classTabs }}" as="c" hint-placeholder-count="3">
+          <button class="btn" style="font-size:13px; padding:4px 11.2px; color:{{ c.color }}; box-shadow:inset 0 0 0 1px {{ c.border }};" onClick="{{ c.onClick }}">{{ c.label }}<span style="opacity:0.55; font-size:11px; margin-left:5px;">{{ c.count }}</span></button>
+        </sc-for>
+      </div>
+      <button class="btn btn-secondary" onClick="{{ openPresent }}">Present</button>
+      <button class="btn btn-primary" onClick="{{ generate }}">Generate groups</button>
+    </div>
+  </header>
+
+  <main style="flex:1; padding:22.4px; max-width:1240px; width:100%; margin:0 auto;">
+
+    <sc-if value="{{ isRoster }}" hint-placeholder-val="{{ true }}">
+      <div>
+        <div style="display:flex; align-items:flex-end; gap:16.8px; margin-bottom:16.8px;">
+          <div>
+            <h3 style="margin:0;">Roster</h3>
+            <p class="text-muted" style="margin:2.8px 0 0; font-size:13px;">Attributes drive the grouping. Edit any cell.</p>
+          </div>
+          <div style="margin-left:auto; display:flex; gap:8.4px; align-items:center;">
+            <input class="input" style="width:190px;" placeholder="Add student…" value="{{ addName }}" onChange="{{ setAddName }}" onKeyDown="{{ addOnEnter }}">
+            <button class="btn btn-secondary" onClick="{{ addStudent }}">Add</button>
+            <button class="btn btn-secondary" onClick="{{ openImport }}">Import roster</button>
+          </div>
+        </div>
+
+        <div style="border:1px solid var(--color-divider); border-radius:8px; background:var(--color-surface); overflow:hidden;">
+          <table class="table">
+            <thead>
+              <tr>
+                <th style="width:170px;">Student</th>
+                <th style="width:92px;">Leader</th>
+                <sc-for list="{{ attrCols }}" as="col" hint-placeholder-count="3">
+                  <th style="min-width:112px;">{{ col.name }}</th>
+                </sc-for>
+                <th>Do not group with</th>
+                <th style="width:40px;"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <sc-for list="{{ rows }}" as="row" hint-placeholder-count="12">
+                <tr>
+                  <td>
+                    <div style="display:flex; align-items:center; gap:8.4px;">
+                      <span style="width:28px; height:28px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:11px; letter-spacing:0.02em; background:var(--color-neutral-800); color:var(--color-neutral-200);">{{ row.initials }}</span>
+                      <span style="font-size:14px;">{{ row.name }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    <button class="btn" style="font-size:11px; padding:3px 10px; border-radius:6px; border:1px solid {{ row.leaderBorder }}; color:{{ row.leaderColor }};" onClick="{{ row.toggleLeader }}">{{ row.leaderLabel }}</button>
+                  </td>
+                  <sc-for list="{{ row.cells }}" as="cell" hint-placeholder-count="3">
+                    <td style="min-width:112px;">
+                      <select class="input" style="min-height:30px; font-size:13px; width:100%;" value="{{ cell.value }}" onChange="{{ cell.onChange }}">{{ cell.optionEls }}</select>
+                    </td>
+                  </sc-for>
+                  <td>
+                    <div style="display:flex; flex-wrap:wrap; gap:5.6px; align-items:center;">
+                      <sc-for list="{{ row.avoid }}" as="av" hint-placeholder-count="1">
+                        <button class="tag tag-accent" style="border:0; cursor:pointer;" onClick="{{ av.remove }}">{{ av.name }} ✕</button>
+                      </sc-for>
+                      <select class="input" style="min-height:28px; width:130px; font-size:12px;" value="" onChange="{{ row.addAvoid }}">
+                        <option value="">+ add…</option>
+                        <sc-for list="{{ row.avoidOptions }}" as="o" hint-placeholder-count="4">
+                          <option value="{{ o.id }}">{{ o.name }}</option>
+                        </sc-for>
+                      </select>
+                    </div>
+                  </td>
+                  <td>
+                    <button class="btn btn-ghost" style="font-size:13px;" onClick="{{ row.remove }}">✕</button>
+                  </td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:11.2px; margin-top:16.8px; flex-wrap:wrap;">
+          <span class="text-muted" style="font-size:12px; letter-spacing:0.08em; text-transform:uppercase;">Attributes</span>
+          <sc-for list="{{ attrsList }}" as="a" hint-placeholder-count="3">
+            <span class="tag tag-neutral" style="gap:6px;">{{ a.name }}<button class="btn" style="padding:0 0 0 6px; font-size:11px; color:var(--color-neutral-300); min-height:0;" onClick="{{ a.remove }}">✕</button></span>
+          </sc-for>
+          <button class="btn btn-ghost" onClick="{{ openAttrDlg }}">+ New attribute</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isGroups }}" hint-placeholder-val="{{ false }}">
+      <div style="display:grid; grid-template-columns:290px 1fr; gap:22.4px; align-items:start;">
+        <aside style="background:var(--color-surface); border-radius:8px; padding:16.8px; box-shadow:var(--shadow-sm); position:sticky; top:80px; display:flex; flex-direction:column; gap:16.8px;">
+          <div>
+            <h4 style="margin:0 0 2.8px;">Rules</h4>
+            <p class="text-muted" style="margin:0; font-size:12px;">Applied every time you generate.</p>
+          </div>
+          <div class="field">
+            <label>Students per group</label>
+            <input class="input" type="number" min="2" max="6" value="{{ size }}" onChange="{{ setSize }}">
+          </div>
+          <div class="field">
+            <label>Balance evenly by</label>
+            <select class="input" value="{{ balanceBy }}" onChange="{{ setBalanceBy }}">
+              <sc-for list="{{ balanceOptions }}" as="b" hint-placeholder-count="4">
+                <option value="{{ b.id }}">{{ b.name }}</option>
+              </sc-for>
+            </select>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8.4px;">
+            <label class="radio" style="align-items:flex-start;">
+              <input type="checkbox" checked="{{ leaderEach }}" onChange="{{ toggleLeaderEach }}">
+              <span class="dot" style="border-radius:4px;"></span>
+              <span>One strong leader per group</span>
+            </label>
+            <label class="radio" style="align-items:flex-start;">
+              <input type="checkbox" checked="{{ avoidPairs }}" onChange="{{ toggleAvoidPairs }}">
+              <span class="dot" style="border-radius:4px;"></span>
+              <span>Honor “do not group with”</span>
+            </label>
+            <label class="radio" style="align-items:flex-start;">
+              <input type="checkbox" checked="{{ avoidRepeats }}" onChange="{{ toggleAvoidRepeats }}">
+              <span class="dot" style="border-radius:4px;"></span>
+              <span>Never together 3 sessions in a row</span>
+            </label>
+          </div>
+          <button class="btn btn-primary btn-block" onClick="{{ generate }}">Generate groups</button>
+          <div style="border-top:1px solid var(--color-divider); padding-top:11.2px; display:flex; flex-direction:column; gap:5.6px;">
+            <div style="display:flex; justify-content:space-between; font-size:12px;"><span class="text-muted">Balance spread</span><span>{{ qualityBalance }}</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:12px;"><span class="text-muted">Repeat pairs</span><span>{{ qualityRepeats }}</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:12px;"><span class="text-muted">Conflicts</span><span>{{ qualityConflicts }}</span></div>
+          </div>
+          <button class="btn btn-secondary btn-block" onClick="{{ saveSet }}">{{ saveLabel }}</button>
+        </aside>
+
+        <div>
+          <sc-if value="{{ hasGroups }}" hint-placeholder-val="{{ true }}">
+            <div>
+              <div style="display:flex; align-items:center; gap:11.2px; margin-bottom:11.2px;">
+                <h3 style="margin:0;">{{ groupCountLabel }}</h3>
+                <span class="text-muted" style="font-size:13px;">Drag a student onto another group to adjust.</span>
+              </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:16.8px;">
+                <sc-for list="{{ groupsView }}" as="g" hint-placeholder-count="3">
+                  <div style="background:var(--color-surface); border-radius:8px; padding:11.2px; box-shadow:var(--shadow-sm); border-top:2px solid {{ g.color }}; min-height:200px;" onDragOver="{{ g.onDragOver }}" onDrop="{{ g.onDrop }}">
+                    <div style="display:flex; align-items:baseline; gap:8.4px; margin-bottom:8.4px;">
+                      <span style="font-family:var(--font-heading); font-size:15px;">{{ g.label }}</span>
+                      <span class="text-muted" style="font-size:11px; margin-left:auto;">{{ g.summary }}</span>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:5.6px;">
+                      <sc-for list="{{ g.members }}" as="m" hint-placeholder-count="4">
+                        <div draggable="true" onDragStart="{{ m.onDragStart }}" style="display:flex; align-items:center; gap:8.4px; padding:5.6px 8.4px; border-radius:6px; background:var(--color-neutral-900); border:1px solid var(--color-divider); cursor:grab;">
+                          <span style="width:26px; height:26px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:10px; background:{{ g.chipBg }}; color:var(--color-accent-100);">{{ m.initials }}</span>
+                          <span style="font-size:13px;">{{ m.name }}</span>
+                          <span style="margin-left:auto; display:flex; gap:4px;">
+                            <sc-for list="{{ m.badges }}" as="b" hint-placeholder-count="1">
+                              <span class="tag tag-neutral" style="font-size:9px; padding:1px 6px;">{{ b }}</span>
+                            </sc-for>
+                          </span>
+                        </div>
+                      </sc-for>
+                    </div>
+                    <sc-if value="{{ g.hasWarning }}" hint-placeholder-val="{{ false }}">
+                      <div style="margin-top:8.4px; font-size:11px; color:var(--color-accent-300);">{{ g.warning }}</div>
+                    </sc-if>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ noGroups }}" hint-placeholder-val="{{ false }}">
+            <div style="border:1px dashed var(--color-divider); border-radius:8px; padding:56px; text-align:center;">
+              <p style="margin:0 0 8.4px; font-size:15px;">No groups yet for this period.</p>
+              <p class="text-muted" style="margin:0 0 16.8px; font-size:13px;">Set your rules and generate — the last two sessions are taken into account.</p>
+              <button class="btn btn-primary" onClick="{{ generate }}">Generate groups</button>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isSeating }}" hint-placeholder-val="{{ false }}">
+      <div>
+        <div style="display:flex; flex-wrap:wrap; row-gap:8.4px; align-items:center; gap:16.8px; margin-bottom:16.8px;">
+          <h3 style="margin:0;">Seating</h3>
+          <div class="seg" style="flex:none; white-space:nowrap;">
+            <label class="seg-opt"><input type="radio" name="layout" checked="{{ isLab }}" onChange="{{ setLab }}"><span>Science lab</span></label>
+            <label class="seg-opt"><input type="radio" name="layout" checked="{{ isCircle }}" onChange="{{ setCircle }}"><span>Circle</span></label>
+            <label class="seg-opt"><input type="radio" name="layout" checked="{{ isFull }}" onChange="{{ setFull }}"><span>Full group</span></label>
+          </div>
+          
+          
+          <sc-if value="{{ canArrange }}" hint-placeholder-val="{{ true }}">
+            <button class="btn btn-secondary" style="margin-left:auto;" onClick="{{ toggleArrange }}">{{ arrangeLabel }}</button>
+          </sc-if>
+          <sc-if value="{{ arranging }}" hint-placeholder-val="{{ false }}">
+            <button class="btn btn-ghost" onClick="{{ resetLayout }}">Reset layout</button>
+          </sc-if>
+          <button class="btn btn-secondary" onClick="{{ openPresent }}">Present to class</button>
+        </div>
+
+        <sc-if value="{{ arranging }}" hint-placeholder-val="{{ false }}">
+          <p style="margin:0 0 8.4px; font-size:12px; color:var(--color-accent-300);">{{ arrangeHint }}</p>
+        </sc-if>
+        <div style="position:relative; width:100%; aspect-ratio:16/9; background:var(--color-neutral-900); border:1px solid var(--color-divider); border-radius:14px; overflow:hidden;">
+          <div style="position:absolute; left:50%; top:5%; transform:translate(-50%,-50%); font-size:10px; letter-spacing:0.14em; text-transform:uppercase; color:var(--color-neutral-500);">FRONT OF ROOM</div>
+          <div style="position:absolute; left:50%; top:9%; transform:translateX(-50%); width:26%; height:3%; border-radius:4px; background:var(--color-neutral-800);"></div>
+          <div style="position:absolute; left:1.5%; bottom:5%; font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:var(--color-neutral-600);">Door</div>
+          <div style="position:absolute; right:1.5%; top:46%; font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:var(--color-neutral-600); writing-mode:vertical-rl;">EAGLE</div><div style="position: absolute; top: 608px; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-neutral-600); writing-mode: vertical-rl; left: 1161px">DOOR</div>
+
+          <sc-for list="{{ seats }}" as="st" hint-placeholder-count="12">
+            <div onPointerDown="{{ st.onDeskDown }}" style="position:absolute; left:{{ st.left }}; top:{{ st.top }}; transform:translate(-50%,-50%); width:{{ st.w }}; height:{{ st.h }}; display:grid; place-items:center; cursor:{{ st.cursor }}; touch-action:none;">
+              <sc-if value="{{ st.isDesk }}" hint-placeholder-val="{{ true }}">
+                <svg viewBox="0 0 100 140" preserveAspectRatio="none" style="position:absolute; inset:0; width:100%; height:100%; transform:{{ st.flipP }};">
+                  <path d="M16 4 L84 4 C91 4 96 9 96 16 L96 124 C96 131 91 136 84 136 L16 136 C9 136 4 131 4 124 L4 16 C4 9 9 4 16 4 Z" fill="{{ st.deskFill }}" stroke="{{ st.color }}" stroke-width="1.5" stroke-dasharray="{{ st.deskDash }}"></path>
+                </svg>
+              </sc-if>
+              <sc-if value="{{ st.hasArt }}" hint-placeholder-val="{{ false }}">
+                <div style="position:absolute; left:3%; top:2.5%; right:3%; bottom:2.5%; border-radius:10px; overflow:hidden;">
+                  <img src="{{ st.art }}" alt="" style="width:100%; height:100%; object-fit:cover; opacity:0.5;">
+                  <div style="position:absolute; inset:0; background:linear-gradient(180deg, rgba(22,24,38,0.3), rgba(22,24,38,0.55) 45%, rgba(22,24,38,0.3));"></div>
+                </div>
+              </sc-if>
+              <div style="position:relative; display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center;">
+                <span style="font-size:{{ st.nameSize }}; font-weight:700; line-height:1.15; max-width:96%; overflow-wrap:break-word; text-shadow:0 1px 3px rgba(11,12,20,0.9);">{{ st.name }}</span>
+              </div>
+              <span style="position:absolute; left:{{ st.numLeftP }}; top:{{ st.numTopP }}; transform:translate(-50%,-50%); font-size:15px; letter-spacing:0.06em; color:var(--color-neutral-500);">{{ st.num }}</span>
+              <sc-if value="{{ st.hasWatch }}" hint-placeholder-val="{{ false }}">
+                
+              </sc-if>
+            </div>
+          </sc-for>
+          <sc-for list="{{ benchLabels }}" as="bl" hint-placeholder-count="3">
+            <div style="position:absolute; left:{{ bl.left }}; top:{{ bl.top }}; transform:translate(-50%,-50%); width:{{ bl.w }}; display:grid; place-items:center; font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-400);">{{ bl.label }}</div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isHistory }}" hint-placeholder-val="{{ false }}">
+      <div>
+        <h3 style="margin:0 0 2.8px;">Saved sets</h3>
+        <p class="text-muted" style="margin:0 0 16.8px; font-size:13px;">The two most recent sessions are what the repeat rule reads from.</p>
+        <div style="display:flex; flex-direction:column; gap:11.2px;">
+          <sc-for list="{{ historyView }}" as="h" hint-placeholder-count="2">
+            <div style="background:var(--color-surface); border-radius:8px; padding:11.2px 16.8px; box-shadow:var(--shadow-sm); display:flex; align-items:center; gap:16.8px;">
+              <div style="min-width:150px;">
+                <div style="font-family:var(--font-heading); font-size:14px;">{{ h.date }}</div>
+                <div class="text-muted" style="font-size:11px;">{{ h.meta }}</div>
+              </div>
+              <div style="flex:1; display:flex; flex-wrap:wrap; gap:5.6px;">
+                <sc-for list="{{ h.groups }}" as="gtext" hint-placeholder-count="3">
+                  <span class="tag tag-neutral" style="font-size:11px;">{{ gtext }}</span>
+                </sc-for>
+              </div>
+              <sc-if value="{{ h.locked }}" hint-placeholder-val="{{ false }}">
+                <span class="tag tag-outline" style="font-size:10px;">counts against repeats</span>
+              </sc-if>
+              <button class="btn btn-secondary" onClick="{{ h.restore }}">Restore</button>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+  </main>
+
+  <sc-if value="{{ showImport }}" hint-placeholder-val="{{ false }}">
+    <div class="dialog-backdrop">
+      <div class="dialog">
+        <div class="dialog-title">Import roster</div>
+        <div class="dialog-body">Pull students in automatically, or paste a list.</div>
+        <div style="display:flex; gap:8.4px;">
+          <button class="btn btn-secondary" style="flex:1;" onClick="{{ importDemo }}">Google Classroom</button>
+          <button class="btn btn-secondary" style="flex:1;" onClick="{{ importDemo }}">Clever</button>
+        </div>
+        <div class="field">
+          <label>Or paste one student per line — name, reading, group discussions, support level</label>
+          <textarea class="input" placeholder="Jordan Blake, On, Medium, Low" value="{{ csvText }}" onChange="{{ setCsv }}"></textarea>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" onClick="{{ closeImport }}">Cancel</button>
+          <button class="btn btn-primary" onClick="{{ doImport }}">Import</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ showAttrDlg }}" hint-placeholder-val="{{ false }}">
+    <div class="dialog-backdrop">
+      <div class="dialog">
+        <div class="dialog-title">New attribute</div>
+        <div class="field">
+          <label>Name</label>
+          <input class="input" placeholder="Lab safety tier" value="{{ newAttrName }}" onChange="{{ setNewAttrName }}">
+        </div>
+        <div class="field">
+          <label>Values, lowest to highest, comma separated</label>
+          <input class="input" placeholder="Needs support, Ready, Mentor" value="{{ newAttrOpts }}" onChange="{{ setNewAttrOpts }}">
+        </div>
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" onClick="{{ closeAttrDlg }}">Cancel</button>
+          <button class="btn btn-primary" onClick="{{ addAttr }}">Add attribute</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ present }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed; inset:0; z-index:60; background:var(--color-bg); display:flex; flex-direction:column; padding:28px;">
+      <div style="display:flex; align-items:baseline; gap:16.8px; margin-bottom:16.8px;">
+        <h2 style="margin:0;">{{ presentTitle }}</h2>
+        <span class="text-muted" style="font-size:16px;">{{ classLabel }}</span>
+        <button class="btn btn-secondary" style="margin-left:auto;" onClick="{{ closePresent }}">Close</button>
+      </div>
+      <div style="flex:1; position:relative; background:var(--color-neutral-900); border:1px solid var(--color-divider); border-radius:14px; overflow:hidden;">
+        <div style="position:absolute; left:50%; top:5%; transform:translate(-50%,-50%); font-size:14px; letter-spacing:0.14em; text-transform:uppercase; color:var(--color-neutral-500);">Front of room</div>
+        <div style="position:absolute; left:50%; top:9%; transform:translateX(-50%); width:26%; height:3%; border-radius:4px; background:var(--color-neutral-800);"></div>
+        <sc-for list="{{ seats }}" as="st" hint-placeholder-count="12">
+          <div style="position:absolute; left:{{ st.left }}; top:{{ st.top }}; transform:translate(-50%,-50%); width:{{ st.w }}; height:{{ st.h }}; display:grid; place-items:center;">
+            <sc-if value="{{ st.isDesk }}" hint-placeholder-val="{{ true }}">
+              <svg viewBox="0 0 100 140" preserveAspectRatio="none" style="position:absolute; inset:0; width:100%; height:100%; transform:{{ st.flip }};">
+                <path d="M16 4 L84 4 C91 4 96 9 96 16 L96 124 C96 131 91 136 84 136 L16 136 C9 136 4 131 4 124 L4 16 C4 9 9 4 16 4 Z" fill="var(--color-neutral-800)" stroke="{{ st.color }}" stroke-width="1.5"></path>
+              </svg>
+            </sc-if>
+            <sc-if value="{{ st.hasArt }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute; left:3%; top:2.5%; right:3%; bottom:2.5%; border-radius:10px; overflow:hidden;">
+                <img src="{{ st.art }}" alt="" style="width:100%; height:100%; object-fit:cover; opacity:0.5;">
+                <div style="position:absolute; inset:0; background:linear-gradient(180deg, rgba(22,24,38,0.3), rgba(22,24,38,0.55) 45%, rgba(22,24,38,0.3));"></div>
+              </div>
+            </sc-if>
+            
+            <div style="position:relative; display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center;">
+              
+              <span style="font-size:{{ st.nameSize }}; font-weight:700; line-height:1.15; max-width:96%; overflow-wrap:break-word; text-shadow:0 1px 3px rgba(11,12,20,0.9);">{{ st.name }}</span>
+            </div>
+            <sc-if value="{{ st.hasWatch }}" hint-placeholder-val="{{ false }}">
+              
+            </sc-if>
+            <span style="position: absolute; left: {{ st.numLeftP }}; top: {{ st.numTopP }}; transform: translate(-50%,-50%); font-size: 30px; letter-spacing: 0.06em; color: var(--color-neutral-500); font-weight: 700">{{ st.num }}</span>
+          </div>
+        </sc-for>
+        <sc-for list="{{ benchLabels }}" as="bl" hint-placeholder-count="3">
+          <div style="position:absolute; left:{{ bl.left }}; top:{{ bl.top }}; transform:translate(-50%,-50%); width:{{ bl.w }}; display:grid; place-items:center; font-size:15px; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-neutral-400);">{{ bl.label }}</div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;courseLabel&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;Science&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;defaultGroupSize&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:4,&quot;min&quot;:2,&quot;max&quot;:6,&quot;tsType&quot;:&quot;number&quot;},&quot;defaultLayout&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;default&quot;:&quot;lab&quot;,&quot;options&quot;:[&quot;lab&quot;,&quot;circle&quot;,&quot;full&quot;],&quot;tsType&quot;:&quot;string&quot;}}">
+const GROUP_COLORS = ['#9184d9', '#a7a1db', '#b2b6ca', '#796cbf', '#5d5294', '#75798c'];
+const CHIP_BG = ['#423a6a', '#423e5d', '#3f424d', '#5d5294', '#2b2741', '#595d6c'];
+// Present-view desk artwork, indexed to GROUP_NAMES.
+const GROUP_ART = ['uploads/Wolverine-a4289a57.png', 'uploads/Ms Marvel .png', 'uploads/Storm.png'];
+
+const SEED = [
+  ['Amara Osei', 'Above', 'High', 'Low', true],
+  ['Diego Ruiz', 'On', 'Medium', 'Low', false],
+  ['Priya Nair', 'Above', 'High', 'Low', true],
+  ['Jonah Feldman', 'Below', 'Low', 'High', false],
+  ['Mia Castellano', 'On', 'Low', 'Low', false],
+  ['Tyrell Banks', 'On', 'Medium', 'Medium', true],
+  ['Hana Kim', 'Above', 'Medium', 'Medium', false],
+  ['Owen Whitcomb', 'Below', 'Low', 'High', false],
+  ['Sofia Marquez', 'On', 'High', 'Medium', true],
+  ['Ravi Patel', 'Below', 'Low', 'Low', false],
+  ['Lucy Bergeron', 'Above', 'Medium', 'Low', false],
+  ['Malik Turner', 'On', 'Low', 'Medium', false]
+];
+
+const SEED_B = [
+  ['Elena Vasquez', 'On', 'Medium', 'Low', true],
+  ['Marcus Webb', 'Below', 'Low', 'High', false],
+  ['Yusuf Rahman', 'Above', 'High', 'Medium', false],
+  ['Brynn Halloway', 'On', 'Low', 'Low', false],
+  ['Kai Tanaka', 'Above', 'High', 'Low', true],
+  ['Destiny Moore', 'On', 'Medium', 'Medium', false],
+  ['Peter Lindqvist', 'Below', 'Low', 'Low', false],
+  ['Aaliyah Grant', 'Above', 'Medium', 'Low', true],
+  ['Nico Ferraro', 'On', 'Low', 'Medium', false],
+  ['Harper Quinn', 'Below', 'Low', 'High', false],
+  ['Simone Okafor', 'On', 'High', 'Low', false],
+  ['Levi Ackerman', 'Above', 'Medium', 'Low', false]
+];
+
+const SEED_C = [
+  ['Grace Whitfield', 'Above', 'High', 'Low', true],
+  ['Andre Solano', 'On', 'Medium', 'Low', false],
+  ['Fatima Zahra', 'On', 'High', 'Medium', true],
+  ['Beckett Lowry', 'Below', 'Low', 'High', false],
+  ['Isla McCabe', 'Above', 'Medium', 'Low', false],
+  ['Tobias Klein', 'On', 'Low', 'Medium', false],
+  ['Renata Silva', 'Below', 'Low', 'Medium', false],
+  ['Xavier Boone', 'On', 'Medium', 'Low', true],
+  ['Juniper Hale', 'Above', 'High', 'Low', false],
+  ['Dashiell Price', 'Below', 'Low', 'Low', false],
+  ['Noor Alami', 'On', 'Medium', 'High', false],
+  ['Casey Trombley', 'On', 'Low', 'Low', false]
+];
+
+const ATTRS = [
+  { id: 'reading', name: 'Reading', options: ['Below', 'On', 'Above'] },
+  { id: 'science', name: 'Group discussions', options: ['Low', 'Medium', 'High'] },
+  { id: 'support', name: 'Support level', options: ['Low', 'Medium', 'High'] },
+  { id: 'device', name: 'Device watch', options: ['No', 'Yes'] }
+];
+
+// Students flagged "Device watch: Yes" are seated where their screen faces the
+// teacher's side of the room. Index lists are per-class seeds.
+const WATCH = { s: [3, 7, 11], b: [1, 6, 9], c: [3, 5, 9] };
+
+// Desks a device-watch student may never take (pod index + desk number):
+// Wolverine 1 and 2, Storm 3 and 4 — no sightline to those screens.
+const BLOCKED = { '0-1': 1, '0-2': 1, '2-3': 1, '2-4': 1 };
+
+const GROUP_NAMES = ['Wolverine', 'Ms. Marvel', 'Storm'];
+const groupName = (i) => GROUP_NAMES[i] || 'Group ' + (i + 1);
+
+const pairKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
+const initialsOf = (n) => n.split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase();
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const mk = (seed, pre) => seed.map((s, i) => ({
+      id: pre + i, name: s[0], leader: s[4], avoid: [],
+      attrs: { reading: s[1], science: s[2], support: s[3], device: WATCH[pre].indexOf(i) >= 0 ? 'Yes' : 'No' }
+    }));
+    const students = mk(SEED, 's');
+    students[3].avoid = ['s11'];
+    students[11].avoid = ['s3'];
+    const bStudents = mk(SEED_B, 'b');
+    bStudents[1].avoid = ['b9'];
+    bStudents[9].avoid = ['b1'];
+    const cStudents = mk(SEED_C, 'c');
+    const prev1 = [['s0', 's3', 's5', 's8'], ['s1', 's4', 's7', 's10'], ['s2', 's6', 's9', 's11']];
+    const prev2 = [['s0', 's4', 's6', 's8'], ['s1', 's3', 's9', 's10'], ['s2', 's5', 's7', 's11']];
+    this.state = {
+      view: 'roster', students, attributes: ATTRS.slice(),
+      active: 'A',
+      classes: {
+        A: null,
+        B: { students: bStudents, groups: null, history: [] },
+        C: { students: cStudents, groups: null, history: [] }
+      },
+      size: props.defaultGroupSize || 4, balanceBy: 'science',
+      leaderEach: true, avoidPairs: true, avoidRepeats: true,
+      groups: null, layout: props.defaultLayout || 'lab', present: false,
+      arranging: false, deskPos: {}, deskMon: {},
+      showImport: false, showAttrDlg: false, addName: '', csvText: '',
+      newAttrName: '', newAttrOpts: '', saved: false, dragging: null,
+      history: [
+        { id: 'h1', date: 'Fri, Apr 24', meta: 'Groups of 4 · balanced by group discussions', groups: prev1 },
+        { id: 'h2', date: 'Tue, Apr 21', meta: 'Groups of 4 · balanced by reading', groups: prev2 }
+      ]
+    };
+  }
+
+  componentDidMount() {
+    this._esc = (e) => { if (e.key === 'Escape') this.setState({ present: false }); };
+    window.addEventListener('keydown', this._esc);
+  }
+  componentWillUnmount() { window.removeEventListener('keydown', this._esc); }
+
+  byId() { const m = {}; this.state.students.forEach(s => { m[s.id] = s; }); return m; }
+  attr(id) { return this.state.attributes.find(a => a.id === id); }
+  valOf(s) {
+    const a = this.attr(this.state.balanceBy);
+    if (!a) return 0;
+    const i = a.options.indexOf(s.attrs[a.id]);
+    return i < 0 ? 0 : i;
+  }
+
+  recentSets() {
+    return this.state.history.slice(0, 2).map(h => {
+      const set = new Set();
+      h.groups.forEach(g => g.forEach((a, i) => g.slice(i + 1).forEach(b => set.add(pairKey(a, b)))));
+      return set;
+    });
+  }
+
+  audit(groups) {
+    const byId = this.byId();
+    const recent = this.recentSets();
+    let conflicts = 0, thrice = 0, twice = 0, leaderMiss = 0;
+    (groups || []).forEach(g => {
+      for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
+        const a = g[i], b = g[j], key = pairKey(a, b);
+        if (byId[a].avoid.indexOf(b) >= 0 || byId[b].avoid.indexOf(a) >= 0) conflicts++;
+        const cnt = recent.filter(s => s.has(key)).length;
+        if (cnt >= 2) thrice++; else if (cnt === 1) twice++;
+      }
+      if (!g.some(id => byId[id].leader)) leaderMiss++;
+    });
+    const means = (groups || []).map(g => g.reduce((t, id) => t + this.valOf(byId[id]), 0) / Math.max(1, g.length));
+    const spread = means.length ? Math.max.apply(null, means) - Math.min.apply(null, means) : 0;
+    return { conflicts, thrice, twice, leaderMiss, means, spread };
+  }
+
+  score(groups) {
+    const a = this.audit(groups);
+    const o = this.state;
+    let s = 0;
+    if (o.avoidPairs) s += 1000 * a.conflicts; else s += 5 * a.conflicts;
+    if (o.avoidRepeats) { s += 1000 * a.thrice; s += 8 * a.twice; }
+    if (o.leaderEach) s += 120 * a.leaderMiss;
+    const byId = this.byId();
+    const all = this.state.students.map(x => this.valOf(x));
+    const overall = all.reduce((t, v) => t + v, 0) / Math.max(1, all.length);
+    groups.forEach(g => {
+      const v = g.map(id => this.valOf(byId[id]));
+      const m = v.reduce((t, x) => t + x, 0) / Math.max(1, v.length);
+      s += 30 * Math.pow(m - overall, 2);
+      s -= 4 * (Math.max.apply(null, v) - Math.min.apply(null, v));
+      // Screen-visible desks are the back pair, minus any barred desk — a pod
+      // can only absorb so many device watches.
+      const gi = groups.indexOf(g);
+      const cap = 2 - (BLOCKED[gi + '-2'] ? 1 : 0) - (BLOCKED[gi + '-3'] ? 1 : 0);
+      const w = g.filter(id => byId[id].attrs.device === 'Yes').length;
+      if (w > cap) s += 250 * (w - cap);
+    });
+    return s;
+  }
+
+  generate = () => {
+    const ids = this.state.students.map(s => s.id);
+    const size = Math.max(2, Math.min(6, this.state.size));
+    const k = Math.max(1, Math.ceil(ids.length / size));
+    let best = null, bestScore = Infinity;
+    for (let t = 0; t < 80; t++) {
+      const pool = ids.slice();
+      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp; }
+      const g = Array.from({ length: k }, () => []);
+      pool.forEach((id, i) => { const round = Math.floor(i / k); const pos = i % k; g[round % 2 ? k - 1 - pos : pos].push(id); });
+      let cur = this.score(g);
+      for (let step = 0; step < 500; step++) {
+        const ga = Math.floor(Math.random() * k), gb = Math.floor(Math.random() * k);
+        if (ga === gb || !g[ga].length || !g[gb].length) continue;
+        const ia = Math.floor(Math.random() * g[ga].length), ib = Math.floor(Math.random() * g[gb].length);
+        const tmp = g[ga][ia]; g[ga][ia] = g[gb][ib]; g[gb][ib] = tmp;
+        const next = this.score(g);
+        if (next <= cur) cur = next;
+        else { const t2 = g[ga][ia]; g[ga][ia] = g[gb][ib]; g[gb][ib] = t2; }
+      }
+      if (cur < bestScore) { bestScore = cur; best = g.map(x => x.slice()); }
+    }
+    this.setState({ groups: best, view: 'groups', saved: false });
+  };
+
+  moveTo = (studentId, groupIndex) => {
+    if (!studentId || !this.state.groups) return;
+    const g = this.state.groups.map(x => x.filter(id => id !== studentId));
+    g[groupIndex].push(studentId);
+    this.setState({ groups: g.filter(x => x.length), dragging: null, saved: false });
+  };
+
+  saveSet = () => {
+    if (!this.state.groups) return;
+    const d = new Date();
+    const entry = {
+      id: 'h' + Date.now(), date: d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }),
+      meta: 'Groups of ' + this.state.size + ' · balanced by ' + (this.attr(this.state.balanceBy) || { name: 'random' }).name.toLowerCase(),
+      groups: this.state.groups.map(g => g.slice())
+    };
+    this.setState({ history: [entry].concat(this.state.history), saved: true });
+  };
+
+  seatLayout() {
+    const byId = this.byId();
+    const groups = this.state.groups || [];
+    const labels = [];
+    const slots = [];
+    const many = groups.length > 3;
+    const DW = many ? 11 : 13.5, DH = many ? 20 : 25;
+    if (this.state.layout === 'lab') {
+      const pods = many
+        ? [[17, 34], [50, 34], [83, 34], [17, 76], [50, 76], [83, 76]]
+        : [[18, 58], [50, 58], [82, 58]];
+      // Curved desks nest in pairs: the left desk is mirrored so its wave meets
+      // the right desk's. The back pair faces the front of the room, so those
+      // two screens are the ones visible from the demo bench — monitored.
+      const hx = DW / 2, hy = DH / 2;
+      // Desk numbering per pod: 1 front-left, 2 behind it, 3 across from 2, 4 across from 1.
+      const offs = [[-hx, -hy, false, false, 1], [hx, -hy, false, true, 4], [-hx, hy, true, false, 2], [hx, hy, true, true, 3]];
+      groups.forEach((g, gi) => {
+        const b = pods[gi % pods.length];
+        const start = slots.length;
+        g.forEach((id, si) => {
+          const o = offs[si % offs.length];
+          const extra = Math.floor(si / offs.length) * DH;
+          const key = gi + '-' + o[4];
+          const pos = this.state.deskPos[key];
+          const blocked = !!BLOCKED[key];
+          const mon = blocked ? false : (this.state.deskMon.hasOwnProperty(key) ? this.state.deskMon[key] : o[2]);
+          slots.push({
+            gi, key, left: pos ? pos.x : b[0] + o[0], top: pos ? pos.y : b[1] + o[1] + extra,
+            monitored: mon, blocked: blocked, desk: true, flip: o[3], num: o[4], w: DW, h: DH,
+            // number sits in the inner corner, where the four desks meet
+            numLeft: o[0] < 0 ? '74%' : '14%', numTop: o[1] < 0 ? '72%' : '12%',
+            numLeftP: o[0] < 0 ? '84%' : '16%', numTopP: o[1] < 0 ? '84%' : '16%'
+          });
+        });
+        const mine = slots.slice(start);
+        if (mine.length) {
+          const cx = mine.reduce((t, s) => t + s.left, 0) / mine.length;
+          const ty = Math.min.apply(null, mine.map(s => s.top));
+          labels.push({ left: cx + '%', top: (ty - DH / 2 - 5) + '%', w: (DW * 2.4) + '%', label: groupName(gi) });
+        }
+      });
+    } else if (this.state.layout === 'circle') {
+      const n = Math.max(1, groups.reduce((t, g) => t + g.length, 0));
+      let i = 0;
+      groups.forEach((g, gi) => g.forEach(() => {
+        const ang = (i / n) * Math.PI * 2 - Math.PI / 2;
+        // Far arc: screens tip toward the teacher standing near the door side.
+        slots.push({ gi, left: 50 + Math.cos(ang) * 37, top: 54 + Math.sin(ang) * 35, monitored: Math.sin(ang) < 0, desk: true, flip: Math.cos(ang) > 0, num: i + 1, w: 10, h: 15 });
+        i++;
+      }));
+      labels.push({ left: '50%', top: '56%', w: '30%', label: 'Open floor' });
+    } else {
+      const perRow = 4;
+      let i = 0;
+      const total = groups.reduce((t, g) => t + g.length, 0);
+      const lastRow = Math.floor(Math.max(0, total - 1) / perRow);
+      groups.forEach((g, gi) => g.forEach(() => {
+        const row = Math.floor(i / perRow), col = i % perRow;
+        slots.push({ gi, left: 20 + col * 20, top: 32 + row * 26, monitored: row === lastRow, desk: true, flip: col % 2 === 0, num: i + 1, w: 13.5, h: 25 });
+        i++;
+      }));
+    }
+
+    const seats = [];
+    let unseated = 0;
+    if (this.state.layout !== 'lab') {
+      // Circle and rows: one shared pool of screen-visible seats.
+      const flat = [];
+      groups.forEach((g, gi) => g.forEach(id => { if (byId[id]) flat.push({ id, gi }); }));
+      const mon = slots.filter(s => s.monitored), open = slots.filter(s => !s.monitored);
+      const watch = flat.filter(f => byId[f.id].attrs.device === 'Yes');
+      const rest = flat.filter(f => byId[f.id].attrs.device !== 'Yes');
+      watch.forEach(f => {
+        const slot = mon.shift() || open.shift();
+        if (!slot) return;
+        if (!slot.monitored) unseated++;
+        seats.push(this.seat(byId[f.id], f.gi, slot.left, slot.top, slot.monitored, true, slot));
+      });
+      rest.forEach(f => {
+        const slot = open.shift() || mon.shift();
+        if (!slot) return;
+        seats.push(this.seat(byId[f.id], f.gi, slot.left, slot.top, slot.monitored, false, slot));
+      });
+      return { seats, labels, unseated };
+    }
+    // Lab: each pod has two screen-visible desks — fill them from that group.
+    // Seats are emitted in stable desk order (pod, then desk number) so the
+    // chart's reading order always matches the desk numbers.
+    groups.forEach((g, gi) => {
+      const mine = slots.filter(s => s.gi === gi);
+      const watch = g.filter(id => byId[id] && byId[id].attrs.device === 'Yes');
+      const rest = g.filter(id => watch.indexOf(id) < 0);
+      const mon = mine.filter(s => s.monitored && !s.blocked);
+      const open = mine.filter(s => !s.monitored && !s.blocked);
+      const barred = mine.filter(s => s.blocked);
+      const take = (list) => list.shift();
+      const place = (id, slot, flagged) => {
+        if (!slot || !byId[id]) return;
+        if (flagged && (!slot.monitored || slot.blocked)) unseated++;
+        seats.push(this.seat(byId[id], gi, slot.left, slot.top, slot.monitored, flagged, slot));
+      };
+      // Watched students take screen-visible desks and never a barred one.
+      watch.forEach(id => place(id, take(mon) || take(open) || take(barred), true));
+      rest.forEach(id => place(id, take(barred) || take(open) || take(mon), false));
+    });
+    seats.sort((a, b) => (a.key || '').localeCompare(b.key || ''));
+    return { seats, labels, unseated };
+  }
+
+  deskDrag = (key) => (e) => {
+    if (!this.state.arranging || !key) return;
+    const room = e.currentTarget.parentElement;
+    const rect = room.getBoundingClientRect();
+    let moved = false;
+    const move = (ev) => {
+      const x = ((ev.clientX - rect.left) / rect.width) * 100;
+      const y = ((ev.clientY - rect.top) / rect.height) * 100;
+      moved = true;
+      this.setState(s => ({ deskPos: Object.assign({}, s.deskPos, { [key]: { x: Math.max(7, Math.min(93, x)), y: Math.max(14, Math.min(90, y)) } }) }));
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      if (!moved) this.setState(s => {
+        const cur = s.deskMon.hasOwnProperty(key) ? s.deskMon[key] : null;
+        const seat = (this.seatLayout().seats.find(x => x.key === key) || {});
+        const next = cur === null ? !seat.monitored : !cur;
+        return { deskMon: Object.assign({}, s.deskMon, { [key]: next }) };
+      });
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    e.preventDefault();
+  };
+
+  seat(s, gi, left, top, monitored, flagged, slot) {
+    return {
+      id: s.id, name: s.name, initials: initialsOf(s.name),
+      isDesk: !!(slot && slot.desk), num: slot && slot.num ? String(slot.num) : '',
+      key: slot && slot.key ? slot.key : null,
+      art: GROUP_ART[gi] || '', hasArt: !!GROUP_ART[gi],
+      // Present view: 20px, stepping down so the longest word still fits the desk.
+      nameSize: (function (n) {
+        const longest = Math.max.apply(null, n.split(/\s+/).map(w => w.length));
+        return (longest <= 7 ? 20 : longest <= 9 ? 18 : longest <= 11 ? 16 : 14) + 'px';
+      })(s.name),
+      numLeft: slot && slot.numLeft ? slot.numLeft : '10%', numTop: slot && slot.numTop ? slot.numTop : '8%',
+      numLeftP: slot && slot.numLeftP ? slot.numLeftP : '16%', numTopP: slot && slot.numTopP ? slot.numTopP : '16%',
+      onDeskDown: this.deskDrag(slot && slot.key),
+      cursor: this.state.arranging && slot && slot.key ? 'grab' : 'default',
+      deskFill: monitored && this.state.arranging ? 'var(--color-accent-900)' : 'var(--color-neutral-800)',
+      deskDash: this.state.arranging ? '4 3' : '0',
+      w: (slot && slot.w ? slot.w : 13.5) + '%', h: (slot && slot.h ? slot.h : 25) + '%',
+      flip: slot && slot.flip ? 'scaleX(-1)' : 'none',
+      color: GROUP_COLORS[gi % GROUP_COLORS.length],
+      chipBg: CHIP_BG[gi % CHIP_BG.length],
+      watch: flagged ? (monitored ? '◱' : '!') : '',
+      hasWatch: false,
+      left: left + '%', top: top + '%'
+    };
+  }
+
+  set = (patch) => this.setState(patch);
+
+  switchClass = (key) => {
+    const st = this.state;
+    if (key === st.active) return;
+    const classes = Object.assign({}, st.classes, {
+      [st.active]: { students: st.students, groups: st.groups, history: st.history }
+    });
+    const target = classes[key] || { students: [], groups: null, history: [] };
+    this.setState({
+      classes, active: key, students: target.students, groups: target.groups,
+      history: target.history, saved: false, dragging: null, present: false
+    });
+  };
+
+  renderVals() {
+    const st = this.state;
+    const byId = this.byId();
+    const tab = (v) => v === st.view ? 'var(--color-accent)' : 'var(--color-text)';
+
+    const rows = st.students.map((s) => ({
+      id: s.id, name: s.name, initials: initialsOf(s.name),
+      leaderLabel: s.leader ? 'Leader' : '—',
+      leaderColor: s.leader ? 'var(--color-accent)' : 'var(--color-neutral-500)',
+      leaderBorder: s.leader ? 'var(--color-accent)' : 'var(--color-divider)',
+      toggleLeader: () => this.setState({ students: st.students.map(x => x.id === s.id ? Object.assign({}, x, { leader: !x.leader }) : x) }),
+      remove: () => this.setState({ students: st.students.filter(x => x.id !== s.id), groups: null }),
+      cells: st.attributes.map(a => ({
+        value: s.attrs[a.id] || a.options[0],
+        optionEls: a.options.map(o => React.createElement('option', { key: o, value: o }, o)),
+        onChange: (e) => {
+          const v = e.target.value;
+          this.setState({ students: st.students.map(x => x.id === s.id ? Object.assign({}, x, { attrs: Object.assign({}, x.attrs, { [a.id]: v }) }) : x) });
+        }
+      })),
+      avoid: s.avoid.filter(id => byId[id]).map(id => ({
+        name: byId[id].name.split(' ')[0],
+        remove: () => this.setState({
+          students: st.students.map(x => x.id === s.id ? Object.assign({}, x, { avoid: x.avoid.filter(a => a !== id) })
+            : x.id === id ? Object.assign({}, x, { avoid: x.avoid.filter(a => a !== s.id) }) : x)
+        })
+      })),
+      avoidOptions: st.students.filter(o => o.id !== s.id && s.avoid.indexOf(o.id) < 0).map(o => ({ id: o.id, name: o.name })),
+      addAvoid: (e) => {
+        const id = e.target.value; if (!id) return;
+        this.setState({
+          students: st.students.map(x => x.id === s.id ? Object.assign({}, x, { avoid: x.avoid.concat([id]) })
+            : x.id === id ? Object.assign({}, x, { avoid: x.avoid.concat([s.id]) }) : x)
+        });
+      }
+    }));
+
+    const a = this.audit(st.groups || []);
+    const groupsView = (st.groups || []).map((g, gi) => {
+      const mean = a.means[gi] || 0;
+      const attrName = (this.attr(st.balanceBy) || { name: 'Mix' }).name;
+      const conflict = g.some((x, i) => g.slice(i + 1).some(y => byId[x].avoid.indexOf(y) >= 0));
+      const noLeader = !g.some(id => byId[id].leader);
+      return {
+        label: groupName(gi), color: GROUP_COLORS[gi % GROUP_COLORS.length], chipBg: CHIP_BG[gi % CHIP_BG.length],
+        summary: attrName + ' avg ' + (mean + 1).toFixed(1),
+        hasWarning: conflict || (st.leaderEach && noLeader),
+        warning: conflict ? 'Conflict pair in this group' : 'No designated leader',
+        members: g.map(id => {
+          const s = byId[id];
+          const badges = [];
+          if (s.leader) badges.push('LEAD');
+          if (s.attrs.support === 'High') badges.push('SUPPORT');
+          if (s.attrs.device === 'Yes') badges.push('WATCH');
+          return { id, name: s.name, initials: initialsOf(s.name), badges, onDragStart: () => this.setState({ dragging: id }) };
+        }),
+        onDragOver: (e) => e.preventDefault(),
+        onDrop: (e) => { e.preventDefault(); this.moveTo(st.dragging, gi); }
+      };
+    });
+
+    const layoutNote = st.layout === 'lab' ? 'Curved desks nested in pods of four — demo bench at the front.'
+      : st.layout === 'circle' ? 'Desks pulled into one ring, groupmates together.'
+      : 'Rows facing front, groups kept intact.';
+    const seatData = this.seatLayout();
+
+    return {
+      classLabel: (this.props.courseLabel || 'Science') + ' · Academic ' + st.active,
+      classTabs: ['A', 'B', 'C'].map(k => ({
+        key: k, label: 'Academic ' + k,
+        count: (k === st.active ? st.students : (st.classes[k] ? st.classes[k].students : [])).length,
+        active: k === st.active,
+        color: k === st.active ? 'var(--color-accent)' : 'var(--color-neutral-400)',
+        border: k === st.active ? 'var(--color-accent)' : 'transparent',
+        onClick: () => this.switchClass(k)
+      })),
+      studentCount: st.students.length,
+      tabRoster: tab('roster'), tabGroups: tab('groups'), tabSeating: tab('seating'), tabHistory: tab('history'),
+      goRoster: () => this.set({ view: 'roster' }), goGroups: () => this.set({ view: 'groups' }),
+      goSeating: () => this.set({ view: 'seating' }), goHistory: () => this.set({ view: 'history' }),
+      isRoster: st.view === 'roster', isGroups: st.view === 'groups', isSeating: st.view === 'seating', isHistory: st.view === 'history',
+
+      rows, attrCols: st.attributes,
+      attrsList: st.attributes.map(at => ({ name: at.name, remove: () => this.setState({ attributes: st.attributes.filter(x => x.id !== at.id), balanceBy: st.balanceBy === at.id ? 'science' : st.balanceBy }) })),
+      addName: st.addName,
+      setAddName: (e) => this.set({ addName: e.target.value }),
+      addOnEnter: (e) => { if (e.key === 'Enter') this.addStudentNow(); },
+      addStudent: () => this.addStudentNow(),
+
+      size: st.size,
+      setSize: (e) => this.set({ size: Math.max(2, Math.min(6, parseInt(e.target.value, 10) || 4)) }),
+      balanceBy: st.balanceBy,
+      setBalanceBy: (e) => this.set({ balanceBy: e.target.value }),
+      balanceOptions: st.attributes.map(at => ({ id: at.id, name: at.name })).concat([{ id: 'random', name: 'Nothing — random' }]),
+      leaderEach: st.leaderEach, toggleLeaderEach: () => this.set({ leaderEach: !st.leaderEach }),
+      avoidPairs: st.avoidPairs, toggleAvoidPairs: () => this.set({ avoidPairs: !st.avoidPairs }),
+      avoidRepeats: st.avoidRepeats, toggleAvoidRepeats: () => this.set({ avoidRepeats: !st.avoidRepeats }),
+      generate: this.generate,
+      qualityBalance: st.groups ? a.spread.toFixed(2) : '—',
+      qualityRepeats: st.groups ? String(a.twice + a.thrice) : '—',
+      qualityConflicts: st.groups ? String(a.conflicts) : '—',
+      saveSet: this.saveSet, saveLabel: st.saved ? 'Saved to history' : 'Save this set',
+      hasGroups: !!st.groups, noGroups: !st.groups,
+      groupCountLabel: st.groups ? st.groups.length + ' groups' : 'Groups',
+      groupsView,
+
+      isLab: st.layout === 'lab', isCircle: st.layout === 'circle', isFull: st.layout === 'full',
+      setLab: () => this.set({ layout: 'lab' }), setCircle: () => this.set({ layout: 'circle' }), setFull: () => this.set({ layout: 'full' }),
+      layoutNote, seats: seatData.seats, benchLabels: seatData.labels,
+      arranging: st.arranging, canArrange: st.layout === 'lab',
+      arrangeLabel: st.arranging ? 'Done arranging' : 'Arrange desks',
+      toggleArrange: () => this.set({ arranging: !st.arranging }),
+      resetLayout: () => this.set({ deskPos: {}, deskMon: {} }),
+      arrangeHint: 'Drag a desk to move it. Click a desk to mark whether you can see its screen.',
+      watchNote: seatData.unseated
+        ? seatData.unseated + ' device-watch student(s) could not get a screen-visible seat — regenerate or move them.'
+        : 'Device-watch students are in screen-visible seats (◱).',
+      watchColor: seatData.unseated ? 'var(--color-accent-300)' : 'var(--color-neutral-500)',
+
+      historyView: st.history.map((h, i) => ({
+        date: h.date, meta: h.meta, locked: i < 2,
+        groups: h.groups.map((g, gi) => groupName(gi) + ': ' + g.map(id => byId[id] ? byId[id].name.split(' ')[0] : '?').join(', ')),
+        restore: () => this.setState({ groups: h.groups.map(g => g.filter(id => byId[id])), view: 'groups', saved: true })
+      })),
+
+      present: st.present, openPresent: () => this.set({ present: true }), closePresent: () => this.set({ present: false }),
+      presentTitle: st.layout === 'lab' ? 'Today’s desk assignments' : st.layout === 'circle' ? 'Circle seating' : 'Seating chart',
+
+      showImport: st.showImport, openImport: () => this.set({ showImport: true }), closeImport: () => this.set({ showImport: false }),
+      csvText: st.csvText, setCsv: (e) => this.set({ csvText: e.target.value }),
+      doImport: () => this.importCsv(), importDemo: () => this.importDemo(),
+
+      showAttrDlg: st.showAttrDlg, openAttrDlg: () => this.set({ showAttrDlg: true }), closeAttrDlg: () => this.set({ showAttrDlg: false }),
+      newAttrName: st.newAttrName, setNewAttrName: (e) => this.set({ newAttrName: e.target.value }),
+      newAttrOpts: st.newAttrOpts, setNewAttrOpts: (e) => this.set({ newAttrOpts: e.target.value }),
+      addAttr: () => this.addAttrNow()
+    };
+  }
+
+  addStudentNow() {
+    const name = this.state.addName.trim();
+    if (!name) return;
+    const s = { id: 's' + Date.now(), name, leader: false, avoid: {} };
+    s.avoid = [];
+    s.attrs = {};
+    this.state.attributes.forEach(a => { s.attrs[a.id] = a.options[Math.floor(a.options.length / 2)]; });
+    this.setState({ students: this.state.students.concat([s]), addName: '', groups: null });
+  }
+
+  addAttrNow() {
+    const name = this.state.newAttrName.trim();
+    const opts = this.state.newAttrOpts.split(',').map(x => x.trim()).filter(Boolean);
+    if (!name || opts.length < 2) { this.setState({ showAttrDlg: false }); return; }
+    const id = 'a' + Date.now();
+    const students = this.state.students.map(s => Object.assign({}, s, { attrs: Object.assign({}, s.attrs, { [id]: opts[0] }) }));
+    this.setState({ attributes: this.state.attributes.concat([{ id, name, options: opts }]), students, showAttrDlg: false, newAttrName: '', newAttrOpts: '' });
+  }
+
+  importCsv() {
+    const lines = this.state.csvText.split('\n').map(l => l.trim()).filter(Boolean);
+    if (!lines.length) { this.setState({ showImport: false }); return; }
+    const added = lines.map((l, i) => {
+      const p = l.split(',').map(x => x.trim());
+      return {
+        id: 'i' + Date.now() + '_' + i, name: p[0], leader: false, avoid: [],
+        attrs: { reading: p[1] || 'On', science: p[2] || 'Medium', support: p[3] || 'Low' }
+      };
+    });
+    this.setState({ students: this.state.students.concat(added), csvText: '', showImport: false, groups: null });
+  }
+
+  importDemo() {
+    const extra = [['Nadia Haddad', 'On', 'Medium', 'Low'], ['Colton Reyes', 'Below', 'Low', 'High'], ['Wren Delacroix', 'Above', 'High', 'Low']];
+    const have = this.state.students.map(s => s.name);
+    const added = extra.filter(e => have.indexOf(e[0]) < 0).map((e, i) => ({
+      id: 'g' + Date.now() + '_' + i, name: e[0], leader: false, avoid: [],
+      attrs: { reading: e[1], science: e[2], support: e[3] }
+    }));
+    this.setState({ students: this.state.students.concat(added), showImport: false, groups: null });
+  }
+}
+
+</script>
+</body>
+</html>
